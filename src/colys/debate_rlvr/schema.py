@@ -7,6 +7,8 @@ from typing import Annotated, Self
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
 MAX_FORMULA_CHARS = 500
+MAX_VARIABLES = 32
+MAX_PREMISES = 16
 
 # Names with a built-in meaning in the formula language (see safe_z3).
 RESERVED_NAMES = frozenset({"And", "Or", "Not", "Implies", "Iff"})
@@ -65,8 +67,8 @@ class DebateAnalysis(_Model):
     consistent. They are not everything both sides said.
     """
 
-    variables: list[Variable] = Field(min_length=1, max_length=32)
-    premises: list[Premise] = Field(min_length=1, max_length=16)
+    variables: list[Variable] = Field(min_length=1, max_length=MAX_VARIABLES)
+    premises: list[Premise] = Field(min_length=1, max_length=MAX_PREMISES)
     conclusion: Conclusion
     verdict: Verdict
 
