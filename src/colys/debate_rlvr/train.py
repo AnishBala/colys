@@ -104,8 +104,11 @@ def train_grpo(args: argparse.Namespace) -> None:
         args=GRPOConfig(
             output_dir=str(args.output),
             num_generations=8,
-            per_device_train_batch_size=args.batch_size or 8,
-            gradient_accumulation_steps=4,
+            # Four prompts per step, generated together but trained on in small
+            # batches: larger ones spill out of 6 GB of video memory.
+            generation_batch_size=32,
+            per_device_train_batch_size=args.batch_size or 2,
+            gradient_accumulation_steps=32 // (args.batch_size or 2),
             max_completion_length=MAX_NEW_TOKENS,
             temperature=1.0,
             gradient_checkpointing=True,
