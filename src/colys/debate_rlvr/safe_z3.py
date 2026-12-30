@@ -60,26 +60,11 @@ def check_argument(
 
     Raises FormulaError if any formula is not acceptable.
     """
-    ctx = z3.Context()  # private context: Z3's global one is not thread-safe
-    make = {Sort.BOOL: z3.Bool, Sort.INT: z3.Int, Sort.REAL: z3.Real}
-    env = {name: make[sort](name, ctx) for name, sort in sorts.items()}
-    ps = [_compile_formula(p, env, ctx) for p in premises]
-    c = _compile_formula(conclusion, env, ctx)
+    checker = _Checker(sorts, timeout_ms, rlimit)
+    ps = [checker.compile(p) for p in premises]
+    c = checker.compile(conclusion)
     not_c = z3.Not(c)
-    deadline = time.monotonic() + timeout_ms / 1000
-
-    def sat(*formulas: z3.BoolRef) -> bool:
-        remaining_ms = int((deadline - time.monotonic()) * 1000)
-        if remaining_ms <= 0:
-            raise _Unknown
-        solver = z3.Solver(ctx=ctx)
-        solver.set("timeout", remaining_ms)
-        solver.set("rlimit", rlimit)
-        solver.add(*formulas)
-        result = solver.check()
-        if result == z3.unknown:
-            raise _Unknown
-        return result == z3.sat
+    sat = checker.sat
 
     try:
         if not sat(*ps):
@@ -97,8 +82,58 @@ def check_argument(
         return CheckResult(CheckStatus.UNKNOWN)
 
 
+def equivalent(
+    sorts: Mapping[str, Sort],
+    left: Sequence[str],
+    right: Sequence[str],
+    *,
+    timeout_ms: int = DEFAULT_TIMEOUT_MS,
+    rlimit: int = DEFAULT_RLIMIT,
+) -> bool | None:
+    """Whether two non-empty lists of formulas, each taken jointly, mean the same.
+
+    None if a resource limit was reached. Raises FormulaError like check_argument.
+    """
+    checker = _Checker(sorts, timeout_ms, rlimit)
+    a, b = (z3.And([checker.compile(f) for f in side]) for side in (left, right))
+    try:
+        return not checker.sat(a != b)
+    except (_Unknown, z3.Z3Exception):
+        return None
+
+
 class _Unknown(Exception):
     pass
+
+
+class _Checker:
+    """Compiles and solves formulas within one shared time budget."""
+
+    def __init__(
+        self, sorts: Mapping[str, Sort], timeout_ms: int, rlimit: int
+    ) -> None:
+        # Private context: Z3's global one is not thread-safe.
+        self.ctx = z3.Context()
+        make = {Sort.BOOL: z3.Bool, Sort.INT: z3.Int, Sort.REAL: z3.Real}
+        self.env = {name: make[sort](name, self.ctx) for name, sort in sorts.items()}
+        self.rlimit = rlimit
+        self.deadline = time.monotonic() + timeout_ms / 1000
+
+    def compile(self, source: str) -> z3.BoolRef:
+        return _compile_formula(source, self.env, self.ctx)
+
+    def sat(self, *formulas: z3.BoolRef) -> bool:
+        remaining_ms = int((self.deadline - time.monotonic()) * 1000)
+        if remaining_ms <= 0:
+            raise _Unknown
+        solver = z3.Solver(ctx=self.ctx)
+        solver.set("timeout", remaining_ms)
+        solver.set("rlimit", self.rlimit)
+        solver.add(*formulas)
+        result = solver.check()
+        if result == z3.unknown:
+            raise _Unknown
+        return result == z3.sat
 
 
 def _compile_formula(

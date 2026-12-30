@@ -60,11 +60,8 @@ def compute_reward(
 
     if len(completion) > MAX_COMPLETION_CHARS:
         return RewardResult(Outcome.INVALID_OUTPUT, "completion is too long")
-    blocks = _FENCED_JSON.findall(completion)
     try:
-        analysis = DebateAnalysis.model_validate_json(
-            blocks[-1] if blocks else completion
-        )
+        analysis = parse_completion(completion)
     except ValidationError as exc:
         return RewardResult(Outcome.INVALID_OUTPUT, str(exc))
 
@@ -94,6 +91,12 @@ def compute_reward(
     if analysis.verdict != gold:
         return RewardResult(Outcome.WRONG_VERDICT, detail)
     return RewardResult(Outcome.CORRECT, detail)
+
+
+def parse_completion(completion: str) -> DebateAnalysis:
+    """Read bare JSON or the last fenced block. Raises pydantic.ValidationError."""
+    blocks = _FENCED_JSON.findall(completion)
+    return DebateAnalysis.model_validate_json(blocks[-1] if blocks else completion)
 
 
 def _normalise(text: str) -> str:
