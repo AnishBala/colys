@@ -141,7 +141,7 @@ def main() -> None:
     parser.add_argument("--adapter", type=Path)
     parser.add_argument("--data", type=Path, default=OUTPUT_DIR / "dev.jsonl")
     parser.add_argument("--limit", type=int)
-    parser.add_argument("--batch-size", type=int, default=24)
+    parser.add_argument("--batch-size", type=int, default=12)
     args = parser.parse_args()
 
     rows = read_rows(args.data)[: args.limit]

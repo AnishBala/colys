@@ -67,8 +67,9 @@ def train_sft(args: argparse.Namespace) -> None:
         args=SFTConfig(
             output_dir=str(args.output),
             max_length=1536,
-            per_device_train_batch_size=args.batch_size or 4,
-            gradient_accumulation_steps=4,
+            # 16 examples per update. One at a time is fastest on 6 GB.
+            per_device_train_batch_size=args.batch_size or 1,
+            gradient_accumulation_steps=16 // (args.batch_size or 1),
             gradient_checkpointing=True,
             learning_rate=args.lr or 2e-4,
             lr_scheduler_type="cosine",
@@ -104,9 +105,9 @@ def train_grpo(args: argparse.Namespace) -> None:
         args=GRPOConfig(
             output_dir=str(args.output),
             num_generations=8,
-            # Four prompts per step, generated together but trained on in small
-            # batches: larger ones spill out of 6 GB of video memory.
-            generation_batch_size=32,
+            # 32 completions (four prompts) per update, generated and trained on
+            # in smaller batches: larger ones spill out of 6 GB of video memory.
+            generation_batch_size=args.generation_batch,
             per_device_train_batch_size=args.batch_size or 2,
             gradient_accumulation_steps=32 // (args.batch_size or 2),
             max_completion_length=MAX_NEW_TOKENS,
@@ -137,6 +138,7 @@ def main() -> None:
     parser.add_argument("--steps", type=int)
     parser.add_argument("--batch-size", type=int)
     parser.add_argument("--lr", type=float)
+    parser.add_argument("--generation-batch", type=int, default=16, help="for grpo")
     parser.add_argument("--resume", action="store_true")
     args = parser.parse_args()
     args.output = args.output or MODELS_DIR / args.stage
