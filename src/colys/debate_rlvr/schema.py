@@ -65,11 +65,14 @@ class DebateAnalysis(_Model):
 
     ``premises`` are those of a single argument, so they must be jointly
     consistent. They are not everything both sides said.
+
+    Field order is the order models write in. ``variables`` follows the formulas
+    so that a model lists what it used instead of guessing what it will need.
     """
 
-    variables: list[Variable] = Field(min_length=1, max_length=MAX_VARIABLES)
     premises: list[Premise] = Field(min_length=1, max_length=MAX_PREMISES)
     conclusion: Conclusion
+    variables: list[Variable] = Field(min_length=1, max_length=MAX_VARIABLES)
     verdict: Verdict
 
     @model_validator(mode="after")

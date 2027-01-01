@@ -5,7 +5,7 @@ from test_proofwriter import lit, rule, theory
 from colys.debate_rlvr.dataset import read_rows, sample_rows, write_rows
 from colys.debate_rlvr.prompts import SYSTEM_PROMPT, build_messages
 from colys.debate_rlvr.reward import Outcome, compute_reward
-from colys.debate_rlvr.schema import Verdict
+from colys.debate_rlvr.schema import DebateAnalysis, Verdict
 
 
 def chain_theory(i):
@@ -69,3 +69,8 @@ def test_prompt_example_is_itself_a_correct_answer():
     result = compute_reward(field("reply"), "contradicted", field("transcript"))
     assert result.outcome is Outcome.CORRECT
     assert "Claim: c" in build_messages("t", "c")[1]["content"]
+
+
+def test_prompt_example_uses_the_schema_field_order():
+    reply = SYSTEM_PROMPT.split("Example reply: ")[1]
+    assert list(json.loads(reply)) == list(DebateAnalysis.model_fields)

@@ -3,16 +3,28 @@
 Conversation analysis: train a small language model to turn arguments into
 formal logic, with a reward that the Z3 solver can verify.
 
-The model reads a transcript and a claim. It replies with variables, premises
-(exact quotes plus formulas), a conclusion and a verdict: `entailed`,
-`contradicted` or `undetermined`. Z3 works out what the formulas really imply.
+The model reads a transcript and a claim. It replies with premises
+(exact quotes plus formulas), a conclusion, the variables used and a verdict:
+`entailed`, `contradicted` or `undetermined`. Z3 works out what the formulas really imply.
 Full reward needs the model, Z3 and the known answer to agree.
 
 ## Status
 
-The code is complete and unit-tested, but **no model has been trained yet**. The
-fine-tuning stage has only had an 8-step trial. The reward stage has started but
-never completed a step.
+Fully correct answers, meaning the logic proves the right verdict and the model
+states it:
+
+| Model | Dev (240) | Test (480) |
+|---|---|---|
+| Untrained Qwen3-0.6B | not run | 0.6% |
+| After `sft` | 79.2% | 77.7% |
+| After 40 rounds of `grpo` | 76.7% | not run |
+
+The GRPO difference is within chance (17 questions fixed, 23 broken, p = 0.43).
+
+These models listed variables *before* the logic, and every invalid formula on
+dev used an undeclared variable. The format now puts variables after the logic.
+**No model has been trained on the new format yet.** To use or score an old
+model, check out commit `dd5e18e`, whose prompt it was trained with.
 
 ## Layout (`src/colys/debate_rlvr`)
 
